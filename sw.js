@@ -1,9 +1,9 @@
 // Lets the app open without a signal.
 // It tries the internet first, so updates show up, and uses the saved copy
 // if there is no answer within 3 seconds.
-const cacheName = "grocery-list-v1";
+const cacheName = "grocery-list-v2";
 const files = ["./", "index.html", "grocery-list.html", "manifest.webmanifest",
-  "icon-180.png", "icon-192.png", "icon-512.png"];
+  "buddy-180.png", "buddy-192.png", "buddy-512.png"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(cacheName).then(function (cache) { return cache.addAll(files); }));
@@ -11,7 +11,12 @@ self.addEventListener("install", function (event) {
 });
 
 self.addEventListener("activate", function (event) {
-  event.waitUntil(self.clients.claim());
+  // Remove copies saved by older versions
+  event.waitUntil(caches.keys().then(function (names) {
+    return Promise.all(names.filter(function (name) {
+      return name.startsWith("grocery-list-") && name !== cacheName;
+    }).map(function (name) { return caches.delete(name); }));
+  }).then(function () { return self.clients.claim(); }));
 });
 
 self.addEventListener("fetch", function (event) {
