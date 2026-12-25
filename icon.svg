@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#a9d3f2"/>
+  <!-- bread -->
+  <g transform="rotate(14 338 190)">
+    <rect x="304" y="78" width="68" height="220" rx="34" fill="#e9a856"/>
+    <path d="M320 128l36-16M320 166l36-16M320 204l36-16" stroke="#fbe0b0" stroke-width="11" stroke-linecap="round"/>
+  </g>
+  <!-- carrot -->
+  <g transform="rotate(-14 176 200)">
+    <path d="M176 142C160 118 150 104 154 84M176 142C176 112 176 96 178 74M176 142C192 118 200 106 200 86" fill="none" stroke="#3fa34d" stroke-width="17" stroke-linecap="round"/>
+    <path d="M142 164c0-38 68-38 68 0l-18 130h-32z" fill="#f3722c"/>
+    <path d="M146 184h24M206 212h-22" stroke="#c9541a" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <!-- apple -->
+  <path d="M256 138c0-20 8-32 20-40" fill="none" stroke="#7a4a21" stroke-width="11" stroke-linecap="round"/>
+  <path d="M262 122c-26 4-40-10-42-28 24-4 40 8 42 28z" fill="#3fa34d"/>
+  <path d="M256 144c-20-16-66-10-66 44 0 50 32 82 66 82s66-32 66-82c0-54-46-60-66-44z" fill="#e5383b"/>
+  <path d="M212 172c4-10 10-14 18-16" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="10" stroke-linecap="round"/>
+  <!-- bag -->
+  <path d="M126 236l22 18 22-18 22 18 21-18 22 18 21-18 21 18 22-18 21 18 22-18 22 18 22-18v176a24 24 0 0 1-24 24H150a24 24 0 0 1-24-24z" fill="#d9a871"/>
+  <path d="M350 254l14-12 22-6v176a24 24 0 0 1-24 24h-32z" fill="#c69258"/>
+  <!-- face -->
+  <circle cx="206" cy="326" r="15" fill="#17233f"/><circle cx="300" cy="326" r="15" fill="#17233f"/>
+  <circle cx="211" cy="320" r="5" fill="#fff"/><circle cx="305" cy="320" r="5" fill="#fff"/>
+  <path d="M220 350q33 42 66 0z" fill="#17233f" stroke="#17233f" stroke-width="8" stroke-linejoin="round"/>
+  <circle cx="176" cy="354" r="14" fill="#f08a7a" opacity=".75"/><circle cx="330" cy="354" r="14" fill="#f08a7a" opacity=".75"/>
+</svg>
