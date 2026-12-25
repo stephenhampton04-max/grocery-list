@@ -1,6 +1,6 @@
 {
-  "name": "Grocery List",
-  "short_name": "Groceries",
+  "name": "Grocery Buddy",
+  "short_name": "Grocery Buddy",
   "id": "grocery-list.html",
   "start_url": "grocery-list.html",
   "scope": "./",
