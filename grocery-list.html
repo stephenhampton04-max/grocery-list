@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grocery List</title>
+<style>
+  /* Main colors: change these to change the look */
+  :root {
+    --ink: #17233f;
+    --soft-ink: #56607a;
+    --top: #d5e3f0;
+    --page: #f6f8fb;
+    --line: #dce2ea;
+    --red: #c8322b;
+    --amber: #ffb02e;
+    --green: #1f7a4d;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font-family: "Avenir Next", Avenir, "Nunito Sans", "Segoe UI", system-ui, sans-serif; font-size: 17px; line-height: 1.35; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; border-radius: 12px; cursor: pointer; }
+  :focus-visible { outline: 3px solid #2f6fde; outline-offset: -3px; }
+
+  /* Pale blue top area */
+  header { padding: 28px 16px 20px; background: var(--top); }
+  .top, main { max-width: 520px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+  #count { margin: 6px 0 18px; font-weight: 600; }
+  #suggestions { position: absolute; z-index: 5; top: 58px; left: 0; right: 0; background: white; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(23, 35, 63, 0.2); }
+  #suggestions li { flex-wrap: nowrap; justify-content: space-between; gap: 12px; min-height: 46px; padding: 6px 14px; font-weight: 600; cursor: pointer; }
+  #suggestions li:hover, #suggestions [aria-selected="true"] { background: var(--top); }
+  .hint { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 14px; font-weight: 500; color: var(--soft-ink); }
+  .hint .swatch { width: 12px; height: 12px; }
+  form { position: relative; display: flex; flex-wrap: wrap; gap: 10px; }
+  input[type="text"] { flex: 1 1 calc(100% - 110px); min-width: 0; height: 52px; padding: 0 16px; font-size: 18px; background: white; border: 2px solid var(--ink); border-radius: 12px; }
+  input[type="text"]::placeholder { color: var(--soft-ink); opacity: 1; }
+  .add { height: 52px; padding: 0 24px; background: var(--ink); color: white; font-weight: 700; }
+  .section-button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 4px 10px; background: white; border: 2px solid var(--line); font-size: 15px; font-weight: 600; line-height: 1.15; text-align: left; }
+  form .section-button { flex: 1 1 140px; border-color: var(--ink); }
+  .types { flex: 1 1 170px; display: flex; margin: 0; padding: 0; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; }
+  .types label { position: relative; flex: 1; display: grid; place-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
+  .types label:has(:checked) { background: var(--ink); color: white; }
+  .types label:has(:focus-visible) { outline: 3px solid #2f6fde; outline-offset: -5px; }
+  .types input { position: absolute; opacity: 0; }
+
+  /* Lists */
+  main { max-width: 552px; padding: 0 16px 100px; }
+  h2 { margin: 28px 0 10px; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+  h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 16px; font-weight: 700; }
+  h3::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--green); }
+  h3.restock::before { background: var(--red); }
+  h3.low::before { background: var(--amber); }
+  h3 button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 0; background: transparent; font-weight: 700; }
+  h3 button::after, .name::after { content: "›"; flex-shrink: 0; width: 16px; text-align: center; font-size: 20px; color: var(--soft-ink); }
+  h3 [aria-expanded="true"]::after, .name[aria-expanded="true"]::after { transform: rotate(90deg); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .card { background: white; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+
+  /* A store section: its name on the left, then a bracket around its items */
+  .section { --side: 0px; position: relative; padding: 5px 14px 5px 12px; }
+  .section + .section { border-top: 1px solid var(--line); }
+  .section.named { --side: 90px; padding-left: calc(12px + var(--side)); }
+  .section-name { position: absolute; left: 12px; top: 5px; display: flex; align-items: center; width: 76px; height: 48px; font-size: 14px; font-weight: 600; line-height: 1.15; }
+  .section.named::before { content: ""; position: absolute; left: 90px; top: 10px; bottom: 10px; width: 8px; border: 3px solid var(--section); border-right: 0; border-radius: 5px 0 0 5px; }
+  li { display: flex; flex-wrap: wrap; align-items: center; }
+  .tick { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+  input[type="checkbox"] { width: 24px; height: 24px; margin: 0; flex-shrink: 0; accent-color: var(--ink); }
+  .words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+  .title { min-width: 0; }
+  .note:empty { display: none; }
+  .note, .due { min-width: 0; font-size: 14px; font-weight: 500; color: var(--soft-ink); }
+  li.done .title { text-decoration: line-through; color: var(--soft-ink); }
+  .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 0; background: transparent; font-size: 18px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+
+  /* The options that open under an item */
+  .options { position: relative; flex: none; width: calc(100% + var(--side)); margin-left: calc(-1 * var(--side)); display: grid; gap: 10px; padding: 6px 0 12px; background: white; }
+  .levels, .buttons { display: flex; gap: 8px; }
+  .levels button, .buttons button { flex: 1; min-height: 44px; background: white; border: 2px solid var(--line); font-weight: 600; }
+  .buttons button { font-size: 16px; }
+  .buttons .delete { color: var(--red); }
+  .setting { display: grid; grid-template-columns: 96px 1fr; align-items: center; font-size: 16px; font-weight: 600; }
+  .setting select, .setting input { width: 100%; min-width: 0; height: 44px; padding: 0 10px; background: white; border: 2px solid var(--line); border-radius: 12px; font: inherit; color: inherit; }
+  .levels .restock[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: white; }
+  .levels .low[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); }
+  .levels .full[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: white; }
+  .clear, .choices button { min-height: 48px; margin-top: 14px; padding: 0 22px; background: white; border: 2px solid var(--ink); font-weight: 700; }
+
+  /* Pop-ups */
+  dialog { width: 350px; max-width: calc(100vw - 24px); padding: 22px; border: 0; border-radius: 24px; color: var(--ink); text-align: center; }
+  #confirm p { margin: -8px 0 18px; }
+  dialog::backdrop { background: rgba(23, 35, 63, 0.6); }
+  dialog h2 { margin: 0 0 16px; font-size: 21px; overflow-wrap: anywhere; }
+  #sections { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #sections button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; background: transparent; font-size: 15px; font-weight: 600; line-height: 1.15; text-align: left; }
+  #sections button:hover { background: var(--page); }
+  #sections [aria-pressed="true"] { background: var(--top); }
+  .swatch { width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; }
+  .choices { display: flex; gap: 8px; }
+  .choices button.main { background: var(--ink); color: white; }
+  .choices button.danger { background: var(--red); border-color: var(--red); color: white; }
+  .choices button { flex: 1; padding: 0 8px; }
+
+  /* The message with an Undo button */
+  #toast { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; max-width: 520px; min-height: 56px; margin: 0 auto; padding: 6px 8px 6px 18px; background: var(--ink); color: white; border-radius: 14px; box-shadow: 0 6px 20px rgba(23, 35, 63, 0.3); }
+  #toast-text { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  #undo { min-height: 44px; padding: 0 16px; background: white; color: var(--ink); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+<div class="top">
+  <h1>Grocery List</h1>
+  <p id="count" role="status"></p>
+  <form id="form">
+    <input type="text" id="item" placeholder="Add an item" aria-label="New item" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false">
+    <button class="add" type="submit">Add</button>
+    <fieldset class="types" aria-label="Type of item">
+      <label><input type="radio" name="type" value="once" checked> Just once</label>
+      <label><input type="radio" name="type" value="weekly"> Regular</label>
+    </fieldset>
+    <button class="section-button" id="new-section" type="button"></button>
+    <ul id="suggestions" role="listbox" aria-label="Suggestions" hidden></ul>
+  </form>
+</div>
+</header>
+
+<main>
+  <section id="weekly-section">
+    <h2>Regulars</h2>
+    <div id="weekly-list"></div>
+  </section>
+  <section id="once-section">
+    <h2>Just once</h2>
+    <div id="once-list" class="card"></div>
+    <button class="clear" id="clear" type="button" hidden>Clear checked items</button>
+  </section>
+</main>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <h2 id="picker-title"></h2>
+  <div id="sections"></div>
+  <div class="choices">
+    <button id="no-section" type="button">No section</button>
+    <button id="cancel" type="button">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="choices">
+    <button id="keep" type="button">Keep it</button>
+    <button id="confirm-action" type="button"></button>
+  </div>
+</dialog>
+
+<div id="toast" hidden>
+  <span id="toast-text" role="status"></span>
+  <button id="undo" type="button">Undo</button>
+</div>
+
+<script>
+  const form = document.getElementById("form");
+  const input = document.getElementById("item");
+  const weeklyList = document.getElementById("weekly-list");
+  const onceList = document.getElementById("once-list");
+  const count = document.getElementById("count");
+  const clear = document.getElementById("clear");
+
+  const picker = document.getElementById("picker");
+  const pickerTitle = document.getElementById("picker-title");
+  const sectionList = document.getElementById("sections");
+  const noSection = document.getElementById("no-section");
+  const suggestions = document.getElementById("suggestions");
+  const newSection = document.getElementById("new-section");
+  const confirmBox = document.getElementById("confirm");
+  const toast = document.getElementById("toast");
+  const toastText = document.getElementById("toast-text");
+  const undo = document.getElementById("undo");
+  const cancel = document.getElementById("cancel");
+
+  // The store sections, in the order you walk through the store.
+  // To change the order, move the names. The colors stay put, so the rainbow does too.
+  const sectionNames = [
+    "Produce",
+    "Snacks",
+    "Cheese & deli",
+    "Meat & seafood",
+    "Dairy & eggs",
+    "Pantry",
+    "Health & beauty",
+    "Household",
+    "Aldi Finds",
+    "Bread & bakery",
+    "Frozen",
+    "Drinks"
+  ];
+  const rainbow = ["#3fa34d", "#a2cc2e", "#f7d51d", "#f9a11b", "#f3722c", "#e5383b",
+    "#e0479e", "#9546c4", "#5a4fcf", "#2f6fde", "#2bb3e0", "#1f9e8f"];
+
+  // Each section is its name and its color
+  const sections = sectionNames.map(function (name, index) { return [name, rainbow[index]]; });
+
+  // Older versions saved a color for each item instead of a section name.
+  // These are the sections those colors stood for, with the bright and light shades.
+  const oldColors = {
+    "#e5383b": "Meat & seafood", "#f5a3a4": "Meat & seafood",
+    "#f3722c": "Snacks", "#fabf9d": "Snacks",
+    "#f9a11b": "Bread & bakery", "#fcd595": "Bread & bakery",
+    "#f7d51d": "Cheese & deli", "#fbec9a": "Cheese & deli",
+    "#a2cc2e": "Pantry", "#d5e99c": "Pantry",
+    "#3fa34d": "Produce", "#a3d6aa": "Produce",
+    "#1f9e8f": "Drinks", "#97d5cd": "Drinks",
+    "#2bb3e0": "Frozen", "#a0def3": "Frozen",
+    "#2f6fde": "Dairy & eggs", "#a3c1f3": "Dairy & eggs",
+    "#5a4fcf": "Aldi Finds", "#b6b1ed": "Aldi Finds",
+    "#9546c4": "Household", "#d2aee6": "Household",
+    "#e0479e": "Health & beauty", "#f3aed4": "Health & beauty"
+  };
+
+  // Common groceries to suggest while you type, by section
+  const commonItems = {
+    "Produce": ["Apples", "Avocados", "Bananas", "Bell peppers", "Blueberries", "Broccoli", "Carrots", "Celery", "Cilantro", "Cucumbers", "Garlic", "Grapes", "Green onions", "Lemons", "Lettuce", "Limes", "Mushrooms", "Onions", "Oranges", "Potatoes", "Salad mix", "Spinach", "Strawberries", "Sweet potatoes", "Tomatoes", "Zucchini"],
+    "Snacks": ["Chips", "Chocolate", "Cookies", "Crackers", "Fruit snacks", "Granola bars", "Nuts", "Popcorn", "Pretzels", "Tortilla chips", "Trail mix"],
+    "Cheese & deli": ["Cheddar cheese", "Cream cheese", "Deli ham", "Deli turkey", "Feta cheese", "Hummus", "Mozzarella", "Parmesan", "Salami", "Shredded cheese", "Sliced cheese"],
+    "Meat & seafood": ["Bacon", "Chicken breast", "Chicken thighs", "Ground beef", "Ground turkey", "Hot dogs", "Pork chops", "Salmon", "Sausage", "Shrimp", "Steak"],
+    "Dairy & eggs": ["Almond milk", "Butter", "Cottage cheese", "Eggs", "Greek yogurt", "Half and half", "Heavy cream", "Milk", "Oat milk", "Sour cream", "Yogurt"],
+    "Pantry": ["Black beans", "Canned tomatoes", "Cereal", "Chicken broth", "Flour", "Honey", "Jelly", "Ketchup", "Mayonnaise", "Mustard", "Oatmeal", "Olive oil", "Pasta", "Pasta sauce", "Peanut butter", "Rice", "Salsa", "Salt", "Soup", "Sugar", "Tuna", "Vegetable oil"],
+    "Health & beauty": ["Body wash", "Conditioner", "Deodorant", "Hand soap", "Lotion", "Shampoo", "Toothpaste"],
+    "Household": ["Aluminum foil", "Dish soap", "Dishwasher pods", "Laundry detergent", "Napkins", "Paper towels", "Sponges", "Toilet paper", "Trash bags", "Zip bags"],
+    "Bread & bakery": ["Bagels", "Bread", "Buns", "English muffins", "Muffins", "Tortillas"],
+    "Frozen": ["Frozen berries", "Frozen fries", "Frozen pizza", "Frozen vegetables", "Ice cream", "Waffles"],
+    "Drinks": ["Apple juice", "Coffee", "Orange juice", "Soda", "Sparkling water", "Tea", "Water"]
+  };
+
+  // One-time items you have bought before, so they can be suggested again
+  let bought = [];
+  try {
+    bought = JSON.parse(localStorage.getItem("groceries-bought")) || [];
+  } catch (error) {}
+
+  // Load the saved list, or start with an empty one
+  let items = [];
+  try {
+    items = JSON.parse(localStorage.getItem("groceries")) || [];
+  } catch (error) {}
+
+  items.forEach(function (item) {
+    if (item.section === undefined) item.section = oldColors[item.color] || "";
+    delete item.color;
+  });
+
+  // The section picked for the next new item
+  let newSectionName = "";
+
+  // Whether the Full group is showing its items
+  let fullOpen = false;
+
+  // Where an item's section is in the list above (-1 if it has none)
+  function sectionNumber(item) {
+    return sections.findIndex(function (section) { return section[0] === item.section; });
+  }
+
+  function save() {
+    try {
+      localStorage.setItem("groceries", JSON.stringify(items));
+    } catch (error) {}
+  }
+
+  // The groups for regular items, in the order they appear
+  const levelNames = [["restock", "Restock"], ["low", "Low"], ["full", "Full"]];
+
+  // The item whose options are showing
+  let openItem = null;
+
+  // The choices for how long a regular item lasts: days, name
+  const timers = [
+    [7, "1 week"],
+    [14, "2 weeks"],
+    [21, "3 weeks"],
+    [30, "1 month"],
+    [60, "2 months"],
+    [90, "3 months"],
+    [0, "It varies (no timer)"]
+  ];
+
+  // How long this item lasts: 1 week unless you chose something else
+  function lasts(item) {
+    return item.days === undefined ? 7 : item.days;
+  }
+
+  // How many days until a regular item is due again (never, if it has no timer)
+  function daysLeft(item) {
+    if (lasts(item) === 0) return Infinity;
+    const due = new Date(item.filled);
+    due.setHours(0, 0, 0, 0);
+    due.setDate(due.getDate() + lasts(item));
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((due - today) / 86400000);
+  }
+
+  // Set how much is left of a regular item: "restock", "low" or "full"
+  function setLevel(item, level) {
+    // Remember the old level, so unchecking the item can put it back
+    if (level === "full" && item.level !== "full") item.previous = item.level;
+    item.level = level;
+    item.timedOut = false;
+    if (level === "full") item.filled = Date.now();
+  }
+
+  // When a regular item's time is up, it needs restocking again
+  function updateWeekly() {
+    items.forEach(function (item) {
+      if (item.weekly && item.level === "full" && daysLeft(item) <= 0) {
+        item.level = "restock";
+        item.timedOut = true;
+      }
+    });
+    save();
+  }
+
+  // Redrawing replaces every button, so put the keyboard focus back
+  // (without scrolling the page to wherever the item moved)
+  function focusButton(position, selector) {
+    let button = document.querySelector("#row-" + position + " " + selector);
+    // Items inside the closed Full group can't take focus, so use its heading
+    if (!button || button.closest("[hidden]")) button = document.getElementById("full-toggle");
+    if (button) button.focus({ preventScroll: true });
+  }
+
+  // Show a message at the bottom for 8 seconds, with an Undo button if there is something to undo
+  let toastTimer;
+  function showToast(message, undoAction) {
+    clearTimeout(toastTimer);
+    toast.hidden = false;
+    toastText.textContent = message;
+    undo.hidden = !undoAction;
+    undo.onclick = function () {
+      undoAction();
+      toast.hidden = true;
+      save();
+      show();
+    };
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 8000);
+  }
+
+  // A simple form of a name, so "Eggs", "egg" and " EGG " all count as the same thing
+  function simpleName(name) {
+    return name.trim().toLowerCase().replace(/\s+/g, " ")
+      .replace(/ies$/, "y").replace(/oes$/, "o").replace(/([^s])s$/, "$1");
+  }
+
+  // Remember items you bought, or forget one you deleted
+  function updateBought(changed, remember) {
+    const names = changed.map(function (item) { return simpleName(item.name); });
+    bought = bought.filter(function (old) { return !names.includes(simpleName(old.name)); });
+    if (remember) {
+      changed.forEach(function (item) { bought.push({ name: item.name, section: item.section }); });
+    }
+    try {
+      localStorage.setItem("groceries-bought", JSON.stringify(bought));
+    } catch (error) {}
+  }
+
+  // Everything that can be suggested: your list, then things you bought, then common groceries
+  function knownItems() {
+    const known = items.map(function (item) {
+      return { name: item.name, section: item.section, item: item };
+    }).concat(bought);
+    for (const section in commonItems) {
+      commonItems[section].forEach(function (name) { known.push({ name: name, section: section }); });
+    }
+    const seen = new Set();
+    return known.filter(function (entry) {
+      const key = simpleName(entry.name);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  // Take items off the list, with a way to put them back where they were
+  function removeItems(removed, message) {
+    const places = removed.map(function (item) { return items.indexOf(item); });
+    items = items.filter(function (item) { return !removed.includes(item); });
+    save();
+    show();
+    showToast(message, function () {
+      removed.forEach(function (item, index) { items.splice(places[index], 0, item); });
+    });
+  }
+
+  // Show a question with one or two buttons. Leave out the action to only show OK.
+  function ask(title, text, cancelText, actionText, action, style) {
+    const button = document.getElementById("confirm-action");
+    document.getElementById("confirm-title").textContent = title;
+    document.getElementById("confirm-text").textContent = text;
+    document.getElementById("confirm-text").hidden = !text;
+    document.getElementById("keep").textContent = cancelText;
+    button.hidden = !action;
+    button.textContent = actionText;
+    button.className = style;
+    button.onclick = function () {
+      confirmBox.close();
+      action();
+    };
+    confirmBox.showModal();
+  }
+  document.getElementById("keep").onclick = function () { confirmBox.close(); };
+
+  // Ask before deleting an item
+  function askToDelete(item) {
+    ask("Delete " + item.name + "?", "", "Keep it", "Delete", function () {
+      openItem = null;
+      updateBought([item], false);
+      removeItems([item], "Deleted " + item.name);
+    }, "danger");
+  }
+
+  // Fill a button with a section's color and name
+  function drawSection(button, name, emptyText) {
+    button.innerHTML = "";
+    const section = sections.find(function (section) { return section[0] === name; });
+    if (section) {
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.style.background = section[1];
+      button.append(swatch, section[0]);
+    } else {
+      button.append(emptyText);
+    }
+  }
+
+  // Open the list of sections, then run choose with the name that was picked
+  function openPicker(title, current, choose) {
+    pickerTitle.textContent = title;
+    sectionList.innerHTML = "";
+    let selected = noSection;
+
+    function pick(name) {
+      picker.close();
+      choose(name);
+    }
+
+    sections.forEach(function (section) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-pressed", section[0] === current);
+      drawSection(button, section[0]);
+      button.onclick = function () { pick(section[0]); };
+      if (section[0] === current) selected = button;
+      sectionList.append(button);
+    });
+    noSection.onclick = function () { pick(""); };
+
+    picker.showModal();
+    selected.focus();
+  }
+
+  cancel.onclick = function () { picker.close(); };
+
+  // Tapping the dark area outside a pop-up closes it
+  [picker, confirmBox].forEach(function (box) {
+    box.onclick = function (event) {
+      if (event.target !== box) return;
+      const edge = box.getBoundingClientRect();
+      const inside = event.clientX >= edge.left && event.clientX <= edge.right &&
+        event.clientY >= edge.top && event.clientY <= edge.bottom;
+      if (!inside) box.close();
+    };
+  });
+
+  // Choose the section for the next new item
+  function setNewSection(name) {
+    newSectionName = name;
+    drawSection(newSection, name, "+ Section");
+    newSection.setAttribute("aria-label", "Section for new item: " + (newSection.textContent === "+ Section" ? "none" : newSection.textContent));
+  }
+  newSection.onclick = function () {
+    openPicker("Section for new item", newSectionName, setNewSection);
+  };
+  setNewSection("");
+
+  // Change how much is left of a regular item, with a way to undo it
+  function changeLevel(item, level, position, selector) {
+    const before = { level: item.level, filled: item.filled, previous: item.previous, timedOut: item.timedOut };
+    setLevel(item, level);
+    openItem = null;
+    save();
+    show();
+    focusButton(position, selector);
+    if (level === "full") {
+      showToast(item.name + " moved to Full", function () { Object.assign(item, before); });
+    }
+  }
+
+  // The checkbox: marks a regular item Full, or a one-time item done
+  function addTick(row, item, position) {
+    const label = document.createElement("label");
+    label.className = "tick";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = item.weekly ? item.level === "full" : item.done;
+    box.setAttribute("aria-label", "Got " + item.name);
+    box.onchange = function () {
+      if (item.weekly) {
+        changeLevel(item, box.checked ? "full" : item.previous || "restock", position, ".tick input");
+      } else {
+        item.done = box.checked;
+        save();
+        show();
+        focusButton(position, ".tick input");
+      }
+    };
+    label.append(box);
+    row.append(label);
+  }
+
+  // The item's name, with its days left. Tap it for options.
+  function addName(row, item, position) {
+    const name = document.createElement("button");
+    name.className = "name";
+    name.type = "button";
+    name.setAttribute("aria-expanded", item === openItem);
+    name.onclick = function () {
+      openItem = item === openItem ? null : item;
+      show();
+      focusButton(position, ".name");
+    };
+
+    const words = document.createElement("span");
+    words.className = "words";
+    const title = document.createElement("span");
+    title.className = "title";
+    title.textContent = item.name;
+    const note = document.createElement("span");
+    note.className = "note";
+    note.textContent = item.note || "";
+    words.append(title, note);
+
+    if (item.weekly && item.level === "full" && lasts(item) !== 0) {
+      const days = daysLeft(item);
+      const due = document.createElement("span");
+      due.className = "due";
+      due.textContent = days + (days === 1 ? " day left" : " days left");
+      words.append(due);
+    }
+
+    name.append(words);
+    row.append(name);
+  }
+
+  // The Restock, Low and Full buttons
+  function makeLevels(item, position) {
+    const levels = document.createElement("div");
+    levels.className = "levels";
+    levels.setAttribute("role", "group");
+    levels.setAttribute("aria-label", "How much is left");
+    levelNames.forEach(function (level) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = level[0];
+      button.textContent = level[1];
+      button.setAttribute("aria-pressed", item.level === level[0]);
+      button.onclick = function () { changeLevel(item, level[0], position, ".name"); };
+      levels.append(button);
+    });
+    return levels;
+  }
+
+  // The menu for how long a regular item lasts
+  function makeTimer(item, position) {
+    const label = document.createElement("label");
+    label.className = "setting";
+    const menu = document.createElement("select");
+    timers.forEach(function (timer) {
+      menu.add(new Option(timer[1], timer[0]));
+    });
+    menu.value = lasts(item);
+    menu.onchange = function () {
+      item.days = Number(menu.value);
+      // If the old timer ended too early, the item is still Full
+      if (item.timedOut && daysLeft(item) > 0) {
+        item.level = "full";
+        item.timedOut = false;
+        showToast(item.name + " moved back to Full");
+      }
+      save();
+      show();
+      focusButton(position, "select");
+    };
+    label.append("Lasts about", menu);
+    return label;
+  }
+
+  // A text box for changing an item's name or note. The row updates as you type.
+  function makeTextBox(item, position, labelText, value, change) {
+    const label = document.createElement("label");
+    label.className = "setting";
+    const box = document.createElement("input");
+    box.type = "text";
+    box.autocomplete = "off";
+    box.value = value;
+    box.oninput = function () {
+      change(box.value.trim());
+      save();
+      const row = document.getElementById("row-" + position);
+      row.querySelector(".title").textContent = item.name;
+      row.querySelector(".note").textContent = item.note || "";
+      row.querySelector(".tick input").setAttribute("aria-label", "Got " + item.name);
+    };
+    box.onkeydown = function (event) {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      openItem = null;
+      show();
+      focusButton(position, ".name");
+    };
+    label.append(labelText, box);
+    return label;
+  }
+
+  // Everything that opens when you tap an item's name
+  function addOptions(row, item, position) {
+    const options = document.createElement("div");
+    options.className = "options";
+    if (item.weekly) options.append(makeLevels(item, position), makeTimer(item, position));
+
+    const setting = document.createElement("div");
+    setting.className = "setting";
+    const section = document.createElement("button");
+    section.className = "section-button";
+    section.type = "button";
+    drawSection(section, item.section, "Choose a section");
+    section.setAttribute("aria-label", "Section: " + section.textContent);
+    section.onclick = function () {
+      openPicker("Section for " + item.name, item.section, function (name) {
+        item.section = name;
+        save();
+        show();
+        focusButton(position, ".section-button");
+      });
+    };
+    setting.append("Section", section);
+
+    const buttons = document.createElement("div");
+    buttons.className = "buttons";
+
+    const change = document.createElement("button");
+    change.className = "switch";
+    change.type = "button";
+    change.textContent = item.weekly ? "Move to Just once" : "Move to Regulars";
+    change.onclick = function () {
+      if (item.weekly) {
+        item.weekly = false;
+        item.done = item.level === "full";
+      } else {
+        item.weekly = true;
+        setLevel(item, item.done ? "full" : "restock");
+        item.done = false;
+      }
+      openItem = null;
+      save();
+      show();
+      focusButton(position, ".name");
+      showToast(item.name + " moved to " + (item.weekly ? "Regulars" : "Just once"));
+    };
+
+    const remove = document.createElement("button");
+    remove.className = "delete";
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.onclick = function () { askToDelete(item); };
+
+    buttons.append(change, remove);
+    // An empty name is ignored, so an item always has one
+    const nameBox = makeTextBox(item, position, "Name", item.name, function (value) {
+      if (value) item.name = value;
+    });
+    nameBox.lastChild.onblur = function (event) { event.target.value = item.name; };
+    const noteBox = makeTextBox(item, position, "Note", item.note || "", function (value) { item.note = value; });
+    noteBox.lastChild.placeholder = "Like 2 bags";
+
+    options.append(setting, nameBox, noteBox, buttons);
+    row.append(options);
+  }
+
+  // Find the bracket for an item's section, or start a new one.
+  // Items arrive sorted, so the right bracket is always the last one.
+  function sectionFor(card, item) {
+    const number = sectionNumber(item);
+    const last = card.lastElementChild;
+    if (last && last.dataset.number === String(number)) return last.querySelector("ul");
+
+    const block = document.createElement("div");
+    block.className = "section";
+    block.dataset.number = number;
+    const rows = document.createElement("ul");
+
+    // Items with no section are called Other, unless nothing in the list has a section
+    if (number !== -1 || last) {
+      const name = number === -1 ? "Other" : sections[number][0];
+      const label = document.createElement("span");
+      label.className = "section-name";
+      label.textContent = name;
+      block.classList.add("named");
+      block.style.setProperty("--section", number === -1 ? "#b4bccb" : sections[number][1]);
+      rows.setAttribute("aria-label", name);
+      block.append(label);
+    }
+    block.append(rows);
+    card.append(block);
+    return rows;
+  }
+
+  // Redraw both lists on screen
+  function show() {
+    updateWeekly();
+    weeklyList.innerHTML = "";
+    onceList.innerHTML = "";
+
+    // Make a heading and a list for each level that has items in it
+    const groups = {};
+    levelNames.forEach(function (level) {
+      const size = items.filter(function (item) { return item.weekly && item.level === level[0]; }).length;
+      if (size === 0) return;
+      const heading = document.createElement("h3");
+      heading.className = level[0];
+      const title = level[1] + " (" + size + ")";
+      if (level[0] === "full") {
+        // Full items stay tucked away until you tap the heading
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.id = "full-toggle";
+        toggle.textContent = title;
+        toggle.setAttribute("aria-expanded", fullOpen);
+        toggle.onclick = function () {
+          fullOpen = !fullOpen;
+          show();
+          focusButton(-1, "");
+        };
+        heading.append(toggle);
+      } else {
+        heading.textContent = title;
+      }
+      groups[level[0]] = document.createElement("div");
+      groups[level[0]].className = "card";
+      groups[level[0]].hidden = level[0] === "full" && !fullOpen;
+      weeklyList.append(heading, groups[level[0]]);
+    });
+
+    // Put items from the same section together, with no section last
+    const order = items.map(function (item, position) {
+      const number = sectionNumber(item);
+      return { item: item, position: position, sort: number === -1 ? sections.length : number };
+    });
+    order.sort(function (a, b) { return a.sort - b.sort; });
+
+    order.forEach(function (entry) {
+      const item = entry.item;
+      const position = entry.position;
+      const row = document.createElement("li");
+      row.id = "row-" + position;
+      if (item.done) row.className = "done";
+
+      addTick(row, item, position);
+      addName(row, item, position);
+      if (item === openItem) addOptions(row, item, position);
+      sectionFor(item.weekly ? groups[item.level] : onceList, item).append(row);
+    });
+
+    // Hide a section when it has nothing in it
+    document.getElementById("weekly-section").hidden = !weeklyList.children.length;
+    document.getElementById("once-section").hidden = !onceList.children.length;
+
+    const toGet = items.filter(function (item) {
+      return item.weekly ? item.level === "restock" : !item.done;
+    }).length;
+    const low = items.filter(function (item) { return item.weekly && item.level === "low"; }).length;
+    count.textContent = items.length ? toGet + " to get" + (low ? ", " + low + " running low" : "") : "Your list is empty.";
+
+    // Only show the Clear button when something is checked off
+    clear.hidden = !items.some(function (item) { return item.done; });
+  }
+
+  // Where an item is right now, like "Full" or "Just once"
+  function whereIs(item) {
+    if (!item.weekly) return item.done ? "Checked off" : "Just once";
+    return levelNames.find(function (level) { return level[0] === item.level; })[1];
+  }
+
+  // Add a new item, unless it's already on the list
+  function addItem(name) {
+    closeSuggestions();
+    const match = knownItems().find(function (entry) { return simpleName(entry.name) === simpleName(name); });
+    if (match && match.item) {
+      alreadyOnList(match.item);
+      return;
+    }
+    const section = newSectionName || (match ? match.section : "");
+    const item = { name: name, done: false, section: section, weekly: form.elements.type.value === "weekly" };
+    if (item.weekly) setLevel(item, "restock");
+    items.push(item);
+    clearForm();
+    save();
+    show();
+  }
+
+  function clearForm() {
+    input.value = "";
+    setNewSection("");
+  }
+
+  // Offer to put an item you already have back on the shopping list
+  function alreadyOnList(item) {
+    const title = item.name + " is already on your list";
+    if (item.weekly ? item.level === "restock" : !item.done) {
+      ask(title, "It's under " + whereIs(item) + ", ready to buy.", "OK");
+      return;
+    }
+    const text = item.weekly ? "It's marked " + whereIs(item) + " right now." : "It's checked off right now.";
+    ask(title, text, "Cancel", item.weekly ? "Move to Restock" : "Uncheck it", function () {
+      if (item.weekly) setLevel(item, "restock");
+      item.done = false;
+      clearForm();
+      save();
+      show();
+    }, "main");
+  }
+
+  // Suggestions under the text box. "active" is the one picked with the arrow keys.
+  let matches = [];
+  let active = -1;
+
+  function closeSuggestions() {
+    matches = [];
+    active = -1;
+    drawSuggestions();
+  }
+
+  // Suggest up to 5 items where any word starts with what you typed
+  function findSuggestions() {
+    const typed = input.value.trim().toLowerCase().replace(/\s+/g, " ");
+    active = -1;
+    matches = typed === "" ? [] : knownItems().filter(function (entry) {
+      return (" " + entry.name.toLowerCase()).includes(" " + typed);
+    });
+    // Names that begin with what you typed come first
+    matches.sort(function (a, b) {
+      return b.name.toLowerCase().startsWith(typed) - a.name.toLowerCase().startsWith(typed);
+    });
+    matches = matches.slice(0, 5);
+    drawSuggestions();
+  }
+
+  function drawSuggestions() {
+    suggestions.innerHTML = "";
+    suggestions.hidden = matches.length === 0;
+    input.setAttribute("aria-expanded", matches.length > 0);
+    if (active === -1) input.removeAttribute("aria-activedescendant");
+    else input.setAttribute("aria-activedescendant", "suggestion-" + active);
+
+    matches.forEach(function (entry, index) {
+      const row = document.createElement("li");
+      row.id = "suggestion-" + index;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", index === active);
+      const name = document.createElement("span");
+      name.textContent = entry.name;
+      const hint = document.createElement("span");
+      hint.className = "hint";
+      if (entry.item) hint.textContent = "On your list";
+      else drawSection(hint, entry.section, "");
+      row.append(name, hint);
+      row.onclick = function () { addItem(entry.name); };
+      suggestions.append(row);
+    });
+  }
+
+  input.oninput = findSuggestions;
+  input.onfocus = findSuggestions;
+  input.onblur = closeSuggestions;
+  // Keep the text box focused while a suggestion is tapped
+  suggestions.onmousedown = function (event) { event.preventDefault(); };
+
+  input.onkeydown = function (event) {
+    if (event.isComposing || !matches.length) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      // Going past either end returns to the text you typed
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      active = (active + 1 + step + matches.length + 1) % (matches.length + 1) - 1;
+      drawSuggestions();
+    } else if (event.key === "Enter" && active !== -1) {
+      event.preventDefault();
+      addItem(matches[active].name);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeSuggestions();
+    }
+  };
+
+  // Runs when you tap Add or press Enter
+  form.onsubmit = function (event) {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (name !== "") addItem(name);
+  };
+
+  // Runs when you tap Clear checked items: keep only the unchecked ones
+  clear.onclick = function () {
+    const checked = items.filter(function (item) { return item.done; });
+    updateBought(checked, true);
+    removeItems(checked, "Cleared " + checked.length + (checked.length === 1 ? " item" : " items"));
+  };
+
+  // Coming back to the page later: check if anything is due again
+  document.onvisibilitychange = function () {
+    if (!document.hidden && !picker.open && !confirmBox.open) show();
+  };
+
+  show();
+</script>
+</body>
+</html>
