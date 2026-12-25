@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grocery List</title>
+<meta name="theme-color" content="#d5e3f0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Groceries">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   /* Main colors: change these to change the look */
   :root {
@@ -103,6 +110,14 @@
   .choices button.danger { background: var(--red); border-color: var(--red); color: white; }
   .choices button { flex: 1; padding: 0 8px; }
 
+  /* Moving the list to another device */
+  footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; color: var(--soft-ink); }
+  footer p { margin: 0 0 10px; }
+  footer button { min-height: 44px; padding: 0 16px; background: white; border: 2px solid var(--line); color: var(--ink); font-weight: 600; }
+  #transfer p { margin: 0 0 12px; font-size: 16px; }
+  #transfer textarea { width: 100%; height: 110px; padding: 10px; border: 2px solid var(--ink); border-radius: 12px; color: var(--ink); font: 16px/1.3 ui-monospace, monospace; resize: none; }
+  #transfer #transfer-error { margin: 8px 0 0; color: var(--red); font-weight: 600; }
+
   /* The message with an Undo button */
   #toast { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 12px; max-width: 520px; min-height: 56px; margin: 0 auto; padding: 6px 8px 6px 18px; background: var(--ink); color: white; border-radius: 14px; box-shadow: 0 6px 20px rgba(23, 35, 63, 0.3); }
   #toast-text { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -137,6 +152,11 @@
     <div id="once-list" class="card"></div>
     <button class="clear" id="clear" type="button" hidden>Clear checked items</button>
   </section>
+  <footer>
+    <p>Move your list to another device</p>
+    <button id="copy-list" type="button">Copy my list</button>
+    <button id="paste-list" type="button">Paste a list</button>
+  </footer>
 </main>
 
 <dialog id="picker" aria-labelledby="picker-title">
@@ -154,6 +174,17 @@
   <div class="choices">
     <button id="keep" type="button">Keep it</button>
     <button id="confirm-action" type="button"></button>
+  </div>
+</dialog>
+
+<dialog id="transfer" aria-labelledby="transfer-title">
+  <h2 id="transfer-title"></h2>
+  <p id="transfer-help"></p>
+  <textarea id="transfer-text" aria-labelledby="transfer-title" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  <p id="transfer-error" role="alert"></p>
+  <div class="choices">
+    <button id="transfer-close" type="button">Cancel</button>
+    <button id="transfer-load" class="main" type="button">Load list</button>
   </div>
 </dialog>
 
@@ -918,9 +949,96 @@
     removeItems(checked, "Cleared " + checked.length + (checked.length === 1 ? " item" : " items"));
   };
 
+  // Moving the list: it's copied as one long code that survives being texted or emailed
+  const transfer = document.getElementById("transfer");
+  const transferText = document.getElementById("transfer-text");
+  const transferError = document.getElementById("transfer-error");
+  const codeStart = "GROCERYLIST:";
+
+  function makeCode() {
+    const bytes = new TextEncoder().encode(JSON.stringify({ items: items, bought: bought }));
+    let letters = "";
+    bytes.forEach(function (byte) { letters += String.fromCharCode(byte); });
+    return codeStart + btoa(letters);
+  }
+
+  // Turn a code back into a list. Gives an error if it isn't a real one.
+  function readCode(text) {
+    const code = text.replace(/\s+/g, "").match(/GROCERYLIST:([A-Za-z0-9+\/]+=*)/)[1];
+    const bytes = Uint8Array.from(atob(code), function (letter) { return letter.charCodeAt(0); });
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    const hasName = function (item) { return item && typeof item.name === "string" && item.name.trim() !== ""; };
+    const levels = levelNames.map(function (level) { return level[0]; });
+    return {
+      items: data.items.filter(hasName).map(function (item) {
+        const copy = Object.assign({}, item, { done: item.done === true, weekly: item.weekly === true });
+        if (copy.weekly && !levels.includes(copy.level)) copy.level = "restock";
+        return copy;
+      }),
+      bought: (data.bought || []).filter(hasName)
+    };
+  }
+
+  function openTransfer(title, help, text, canLoad) {
+    document.getElementById("transfer-title").textContent = title;
+    document.getElementById("transfer-help").textContent = help;
+    document.getElementById("transfer-load").hidden = !canLoad;
+    document.getElementById("transfer-close").textContent = canLoad ? "Cancel" : "Done";
+    transferError.textContent = "";
+    transferText.value = text;
+    transferText.readOnly = !canLoad;
+    transfer.showModal();
+    transferText.focus();
+    transferText.select();
+  }
+  document.getElementById("transfer-close").onclick = function () { transfer.close(); };
+
+  document.getElementById("copy-list").onclick = async function () {
+    const code = makeCode();
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast("List copied. Now paste it on your other device.");
+    } catch (error) {
+      // The browser didn't allow copying, so show the code to copy by hand
+      openTransfer("Copy your list", "Copy all of this text, then paste it on your other device.", code, false);
+    }
+  };
+
+  document.getElementById("paste-list").onclick = function () {
+    openTransfer("Paste a list", items.length ? "This replaces the list on this device." : "Paste the text you copied on your other device.", "", true);
+  };
+
+  document.getElementById("transfer-load").onclick = function () {
+    let loaded;
+    try {
+      loaded = readCode(transferText.value);
+    } catch (error) {
+      transferError.textContent = "That isn't a complete list. Copy it again and paste all of it.";
+      return;
+    }
+    const oldItems = items;
+    const oldBought = bought;
+    function use(newItems, newBought) {
+      items = newItems;
+      bought = newBought;
+      openItem = null;
+      updateBought([], false);
+      save();
+      show();
+    }
+    use(loaded.items, loaded.bought);
+    transfer.close();
+    showToast("Loaded " + items.length + (items.length === 1 ? " item" : " items"), function () { use(oldItems, oldBought); });
+  };
+
+  // Keep a copy of the app on the device, so it opens without a signal
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
   // Coming back to the page later: check if anything is due again
   document.onvisibilitychange = function () {
-    if (!document.hidden && !picker.open && !confirmBox.open) show();
+    if (!document.hidden && !picker.open && !confirmBox.open && !transfer.open) show();
   };
 
   show();
